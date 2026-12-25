@@ -17,7 +17,8 @@ pip install -r scripts/requirements.txt
 python scripts/generate_audio.py     # voices, SFX, music, manifest.json
 python scripts/prepare_assets.py     # optional: photo stickers from Raw/
 npm run dev                          # preview in Remotion Studio
-npm run render                       # out/christmas_drama.mp4
+npm run render                       # out/christmas_drama.mp4 (1080x1920, high bitrate)
+npm run render:4k                    # out/christmas_drama_4k.mp4 (2160x3840)
 ```
 
 On macOS or Linux, activate with `source .venv/bin/activate`.

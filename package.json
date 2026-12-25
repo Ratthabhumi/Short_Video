@@ -8,7 +8,8 @@
     "assets": "python scripts/prepare_assets.py",
     "dev": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
-    "render": "remotion render src/index.ts ChristmasDrama out/christmas_drama.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p --color-space=bt709"
+    "render": "remotion render src/index.ts ChristmasDrama out/christmas_drama.mp4 --codec=h264 --crf=12 --jpeg-quality=100 --pixel-format=yuv420p --color-space=bt709 --x264-preset=medium",
+    "render:4k": "remotion render src/index.ts ChristmasDrama out/christmas_drama_4k.mp4 --codec=h264 --crf=16 --jpeg-quality=100 --pixel-format=yuv420p --color-space=bt709 --x264-preset=medium --scale=2"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",

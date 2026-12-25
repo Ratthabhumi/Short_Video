@@ -18,7 +18,8 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "Raw"
 OUT = ROOT / "public" / "assets"
-BORDER = 13
+SCALE = 2  # stickers fill the screen, so enlarge them once with a good filter
+BORDER = 13 * SCALE
 
 # crop = the person in the photo; hide = polygons (in crop pixels) covering someone else
 PEOPLE = {
@@ -50,12 +51,19 @@ def sticker(person: dict, session) -> Image.Image:
         alpha *= ndimage.binary_dilation(labels == biggest, iterations=3)
     cut.putalpha(Image.fromarray((alpha * 255).astype("uint8")))
 
+    colour = cut.convert("RGB").resize((cut.width * SCALE, cut.height * SCALE), Image.LANCZOS)
+    colour = colour.filter(ImageFilter.UnsharpMask(radius=2.6, percent=45, threshold=2))
+    edge = cut.getchannel("A").resize(colour.size, Image.BICUBIC)
+    cut = colour.convert("RGBA")
+    cut.putalpha(edge)
+
     # White die-cut border, like a printed sticker. The bottom edge stays straight.
     pad = BORDER * 2
     canvas = Image.new("RGBA", (cut.width + pad * 2, cut.height + pad), (255, 255, 255, 0))
     canvas.paste(cut, (pad, pad), cut)
-    solid = canvas.getchannel("A").point(lambda v: 255 if v > 127 else 0)
-    border = solid.filter(ImageFilter.MaxFilter(BORDER * 2 + 1)).filter(ImageFilter.GaussianBlur(2))
+    outside = np.asarray(canvas.getchannel("A")) < 128
+    distance = ndimage.distance_transform_edt(outside)
+    border = Image.fromarray((np.clip(BORDER + 0.5 - distance, 0, 1) * 255).astype("uint8"))
     result = Image.new("RGBA", canvas.size, (255, 255, 255, 0))
     result.putalpha(border)
     return Image.alpha_composite(result, canvas)
