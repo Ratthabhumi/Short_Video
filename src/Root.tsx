@@ -18,8 +18,6 @@ const calculateMetadata: CalculateMetadataFunction<DramaProps> = async () => {
   return {durationInFrames: buildTimeline(manifest).total, props: {manifest, assets}};
 };
 
-const CoverStill: React.FC<DramaProps> = ({assets}) => <Cover assets={assets} />;
-
 export const RemotionRoot: React.FC = () => (
   <>
   <Composition
@@ -34,11 +32,9 @@ export const RemotionRoot: React.FC = () => (
   />
   <Still
     id="Cover"
-    component={CoverStill}
+    component={Cover}
     width={WIDTH}
     height={HEIGHT}
-    defaultProps={{manifest: null, assets: {}} as DramaProps}
-    calculateMetadata={async () => ({props: {manifest: null, assets: await loadAssets()}})}
   />
   </>
 );

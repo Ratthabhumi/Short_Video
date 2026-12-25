@@ -1,5 +1,5 @@
 import {Audio} from '@remotion/media';
-import {AbsoluteFill, Img, interpolate, Sequence, Series, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Img, interpolate, random, Sequence, Series, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {CodingDesk, DinnerTable, FrontDoor, LivingRoom} from './components/Backgrounds';
 import {ActorProps, Dad, Mom, ReportStack, Santa, Son, StickyNote, Sweat} from './components/Characters';
 import {
@@ -46,7 +46,7 @@ const DRAWN = {mom: Mom, dad: Dad, son: Son};
 
 /** The person's own photo as a die-cut sticker, placed by the position of the face.
  *  Falls back to the drawn character when the photo is not on this computer. */
-export const Sticker: React.FC<{who: Person; assets: Assets; cx: number; cy: number; radius: number}> = ({who, assets, cx, cy, radius}) => {
+const Sticker: React.FC<{who: Person; assets: Assets; cx: number; cy: number; radius: number}> = ({who, assets, cx, cy, radius}) => {
   const src = assets[who];
   const face = FACES[who];
   const k = radius / face.r;
@@ -98,32 +98,94 @@ const Star: React.FC<{x: number; y: number; size: number; phase: number}> = ({x,
   return <path d="M0,-50Q6,-6 50,0Q6,6 0,50Q-6,6 -50,0Q-6,-6 0,-50Z" fill="#fff6b8" stroke="#2b1a1c" strokeWidth="6" transform={`translate(${x} ${y}) scale(${s})`} />;
 };
 
-/** Poster and opening shot. Everything is already in place on frame 0. */
-export const Cover: React.FC<{assets: Assets}> = ({assets}) => {
+const INK = '#2b1a1c';
+const BULBS = ['#ff4d5e', '#ffd24a', '#4fd18b', '#5cc3ff'];
+
+/** String of lights across the top. The bulbs take turns to glow. */
+const Garland: React.FC = () => {
   const frame = useCurrentFrame();
-  const push = 1 + frame * 0.0011;
-  const beat = 1 + 0.012 * Math.sin(frame / 4);
+  const sag = (x: number) => 14 + 40 * Math.sin((((x + 60) % 400) / 400) * Math.PI);
   return (
-    <AbsoluteFill>
-      <Sunburst a="#a90f2b" b="#cf2140" cy={980} speed={0.35} />
-      <Snow count={60} opacity={0.75} />
-      <Camera zoom={push} origin="50% 70%">
-        <Sticker who="son" assets={assets} cx={545} cy={985} radius={300} />
-        <Sticker who="dad" assets={assets} cx={245} cy={1330} radius={186} />
-        <Sticker who="mom" assets={assets} cx={858} cy={1548} radius={236} />
-        <Actor who={Santa} x={520} y={1660} scale={0.62} mood="sly" sweat={3} look={{x: 0.6, y: -0.6}} left={{x: -190, y: 250}} right={{x: 200, y: 260}} />
-      </Camera>
-      <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(60,0,14,0.55) 0%, transparent 32%, transparent 84%, rgba(40,0,10,0.6) 100%)'}} />
+    <g>
+      <path d={`M-20,${sag(-20)}${new Array(57).fill(0).map((_, i) => `L${i * 20 - 20},${sag(i * 20 - 20)}`).join('')}`} fill="none" stroke="#123f2c" strokeWidth="9" />
+      {new Array(14).fill(0).map((_, i) => {
+        const x = 20 + i * 80;
+        const color = BULBS[i % BULBS.length];
+        return (
+          <g key={x} transform={`translate(${x} ${sag(x) + 8})`}>
+            <circle cy="24" r="40" fill={color} opacity={0.22 + 0.16 * Math.sin(frame / 6 + i * 2)} />
+            <rect x="-9" y="-6" width="18" height="16" rx="4" fill="#123f2c" />
+            <path d="M0,50C-20,38 -18,10 0,8C18,10 20,38 0,50Z" fill={color} stroke={INK} strokeWidth="5" />
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+const House: React.FC<{x: number; y: number; scale: number; wall: string}> = ({x, y, scale, wall}) => (
+  <g transform={`translate(${x} ${y}) scale(${scale})`} stroke="#0c1236" strokeWidth="7" strokeLinejoin="round">
+    <rect x="-110" y="-130" width="220" height="190" fill={wall} />
+    <path d="M-140,-120L0,-240L140,-120Z" fill="#fff" />
+    {[-52, 52].map((at) => <rect key={at} x={at - 28} y="-86" width="56" height="62" rx="6" fill="#ffd977" />)}
+  </g>
+);
+
+/** Poster and opening shot, drawn entirely in code with the cast of the story.
+ *  Everything is already in place on frame 0, which apps use as the thumbnail. */
+export const Cover: React.FC = () => {
+  const frame = useCurrentFrame();
+  const push = 1 + frame * 0.0009;
+  const beat = 1 + 0.01 * Math.sin(frame / 4);
+  const bob = (phase: number) => Math.sin(frame / 6 + phase) * 5;
+  const cutout = 'drop-shadow(9px 0 0 #fff) drop-shadow(-9px 0 0 #fff) drop-shadow(0 -9px 0 #fff) drop-shadow(0 12px 14px rgba(5,8,40,0.5))';
+  return (
+    <AbsoluteFill style={{background: 'linear-gradient(180deg, #141c5c 0%, #2f3a9c 42%, #7d5cc4 70%, #f09ab0 100%)'}}>
       <AbsoluteFill>
         <svg viewBox="0 0 1080 1920">
-          {([[92, 640, 0.9, 0], [985, 690, 1.1, 2], [66, 900, 0.55, 4], [1010, 930, 0.6, 1]] as const).map(([x, y, size, phase]) => (
+          <defs>
+            <radialGradient id="cover-glow">
+              <stop offset="0.55" stopColor="#fff1b8" stopOpacity="0.75" />
+              <stop offset="1" stopColor="#fff1b8" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          {new Array(46).fill(0).map((_, i) => (
+            <circle key={i} cx={random(`cx${i}`) * 1080} cy={random(`cy${i}`) * 1100} r={2 + random(`cr${i}`) * 4} fill="#fff" opacity={0.4 + 0.5 * Math.abs(Math.sin(frame / 14 + i))} />
+          ))}
+          <circle cx="540" cy="985" r="560" fill="url(#cover-glow)" />
+          <circle cx="540" cy="985" r="385" fill="#fff3c4" />
+          {[[330, 850, 46], [780, 1130, 58], [790, 800, 30], [250, 1050, 28]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#f3dc98" />)}
+          <path d="M0,1330Q180,1230 400,1300T800,1280T1080,1250L1080,1920L0,1920Z" fill="#c9d6ff" />
+          <House x={96} y={1240} scale={0.8} wall="#7a4fa8" />
+          <House x={985} y={1210} scale={0.8} wall="#a5487a" />
+          <path d="M0,1480Q260,1370 540,1450T1080,1420L1080,1920L0,1920Z" fill="#eaf0ff" />
+        </svg>
+      </AbsoluteFill>
+      <Snow count={70} opacity={0.85} />
+      <Camera zoom={push} origin="50% 60%">
+        <AbsoluteFill style={{filter: cutout}}>
+          <Actor who={Santa} x={540} y={985 + bob(0)} scale={1.42} mood="sly" sweat={3} look={{x: 0, y: 0.5}} left={{x: -225, y: 30}} right={{x: 225, y: 30}} />
+        </AbsoluteFill>
+        <AbsoluteFill style={{filter: cutout}}>
+          <Actor who={Mom} x={226} y={1405 + bob(2)} scale={1.12} mood="shock" look={{x: 0.7, y: -0.7}} left={{x: -92, y: 232}} right={{x: 92, y: 232}} />
+          <Actor who={Dad} x={858} y={1405 + bob(4)} scale={1.12} mood="shock" look={{x: -0.7, y: -0.7}} left={{x: -92, y: 232}} right={{x: 92, y: 232}} />
+        </AbsoluteFill>
+        <AbsoluteFill style={{filter: cutout}}>
+          <Actor who={Son} x={540} y={1650 + bob(1)} scale={0.98} mood="happy" left={{x: -120, y: 330}} right={{x: 120, y: 330}} />
+        </AbsoluteFill>
+      </Camera>
+      <AbsoluteFill>
+        <svg viewBox="0 0 1080 1920">
+          <path d="M-20,1850Q140,1770 300,1836T620,1846T880,1826T1100,1836L1100,1940L-20,1940Z" fill="#fff" stroke={INK} strokeWidth="8" />
+          <Garland />
+          {([[80, 690, 0.9, 0], [1000, 720, 1.1, 2], [150, 900, 0.5, 4], [955, 940, 0.55, 1]] as const).map(([x, y, size, phase]) => (
             <Star key={x} x={x} y={y} size={size} phase={phase} />
           ))}
         </svg>
       </AbsoluteFill>
-      <AbsoluteFill style={{top: 70, alignItems: 'center'}}>
+      <AbsoluteFill style={{top: 138, alignItems: 'center'}}>
         <Ribbon text="ละครคุณธรรม ตอนพิเศษ" />
-        <div style={{transform: `rotate(-3deg) scale(${beat})`, marginTop: 4}}>
+        <div style={{transform: `rotate(-3deg) scale(${beat})`, marginTop: 0}}>
           <DramaText text="ลูกไม่กลับบ้าน" size={158} />
           <DramaText text="คืนคริสต์มาส!?" size={138} color="#fff" style={{marginTop: -8}} />
         </div>
@@ -132,9 +194,9 @@ export const Cover: React.FC<{assets: Assets}> = ({assets}) => {
   );
 };
 
-const Scene0: React.FC<SceneProps> = ({assets}) => (
+const Scene0: React.FC<SceneProps> = () => (
   <AbsoluteFill>
-    <Cover assets={assets} />
+    <Cover />
     <Sfx name="boom" at={0} volume={0.5} />
   </AbsoluteFill>
 );
