@@ -13,7 +13,7 @@ export type Line = {
 };
 export type LineId = 's1' | 's2' | 's3' | 's4' | 's5a' | 's5b' | 's5c' | 's6';
 export type Manifest = Record<LineId, Line>;
-export type Assets = Partial<Record<'mom' | 'dad' | 'son' | 'photo1' | 'photo2', string>>;
+export type Assets = Partial<Record<'mom' | 'dad' | 'son' | 'photo1' | 'photo2' | 'photo3', string>>;
 
 export type DramaProps = {manifest: Manifest | null; assets: Assets};
 
@@ -22,6 +22,9 @@ export const sec = (seconds: number) => Math.round(seconds * FPS);
 /** Every cue below is a frame number counted from the start of its own scene. */
 export const buildTimeline = (m: Manifest) => {
   const voiceEnd = (start: number, id: LineId) => start + sec(m[id].speechEnd);
+
+  // The cover opens the video, so its first frame is also the thumbnail.
+  const s0 = {duration: sec(1.7)};
 
   const s1 = {voice: sec(0.8), duration: 0};
   s1.duration = voiceEnd(s1.voice, 's1') + sec(0.5);
@@ -50,11 +53,11 @@ export const buildTimeline = (m: Manifest) => {
   s5.parents = s5.c + sec(m.s5c.captions[1].start) - 2;
   s5.duration = voiceEnd(s5.c, 's5c') + sec(0.6);
 
-  const s6 = {photo1: sec(0.5), photo2: sec(1.1), card: sec(1.7), voice: sec(1.7), duration: 0};
+  const s6 = {photo1: sec(0.4), photo2: sec(1.1), photo3: sec(0.75), card: sec(1.7), voice: sec(1.7), duration: 0};
   s6.duration = Math.max(sec(8.4), voiceEnd(s6.voice, 's6') + sec(3));
 
-  const total = [s1, s2, s3, s4, s5, s6].reduce((sum, s) => sum + s.duration, 0);
-  return {s1, s2, s3, s4, s5, s6, total};
+  const total = [s0, s1, s2, s3, s4, s5, s6].reduce((sum, s) => sum + s.duration, 0);
+  return {s0, s1, s2, s3, s4, s5, s6, total};
 };
 
 export type Timeline = ReturnType<typeof buildTimeline>;

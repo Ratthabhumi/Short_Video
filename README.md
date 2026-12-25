@@ -18,6 +18,7 @@ python scripts/generate_audio.py     # voices, SFX, music, manifest.json
 python scripts/prepare_assets.py     # optional: photo stickers from Raw/
 npm run dev                          # preview in Remotion Studio
 npm run render                       # out/christmas_drama.mp4 (1080x1920, high bitrate)
+npm run cover                        # out/cover.png
 npm run render:4k                    # out/christmas_drama_4k.mp4 (2160x3840)
 ```
 
@@ -27,8 +28,8 @@ On macOS or Linux, activate with `source .venv/bin/activate`.
 
 Edit `LINES` in `scripts/generate_audio.py` and run it again. It measures every MP3 and writes
 `public/audio/manifest.json` with durations, caption times and lip-sync data. `src/timeline.ts`
-turns that into scene lengths, so nothing else needs re-timing. Two texts are on screen only:
-the punchline and the final card, both in `src/ChristmasDrama.tsx`.
+turns that into scene lengths, so nothing else needs re-timing. Three texts are on screen only:
+the cover title, the punchline and the final card, all in `src/ChristmasDrama.tsx`.
 
 ## Family photos stay private
 

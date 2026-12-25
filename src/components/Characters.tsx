@@ -379,17 +379,17 @@ export const Dad: React.FC<ActorProps> = (props) => <Rig {...props} design={dadL
 /* ------------------------------------------------------------------- Son */
 
 const sonLook: Look = {
-  id: 'son', skin: '#fbdcc3', sleeve: '#2c2c33', cuff: '#1b1b20', shoulders: 136,
+  id: 'son', skin: '#fbdcc3', sleeve: '#b28a5c', cuff: '#8f6b42', shoulders: 136,
   body: (
     <>
       <Legs color="#34343c" shoes="#17171b" width={122} />
-      <Torso color="#2c2c33" shade="#141418">
+      <Torso color="#b28a5c" shade="#8a673f">
         <path d="M-46,160L46,160L36,540L-36,540Z" fill="#101014" />
         <path d="M-50,164L-34,540M50,164L34,540" stroke="#c9ccd6" strokeWidth="7" strokeDasharray="9 5" />
         <path d="M-146,300L-70,316M146,300L70,316" stroke="#c9ccd6" strokeWidth="7" strokeLinecap="round" />
-        <path d="M-142,214C-150,250 -152,290 -148,330M-112,190C-122,206 -126,220 -128,236" fill="none" stroke="#8e93a6" strokeWidth="10" strokeLinecap="round" />
+        <path d="M-142,214C-150,250 -152,290 -148,330M-112,190C-122,206 -126,220 -128,236" fill="none" stroke="#d9b88d" strokeWidth="10" strokeLinecap="round" />
       </Torso>
-      <path d="M-46,160L-120,170L-74,262L-44,214ZM46,160L120,170L74,262L44,214Z" fill="#3a3a43" {...ink} />
+      <path d="M-46,160L-120,170L-74,262L-44,214ZM46,160L120,170L74,262L44,214Z" fill="#c39a6b" {...ink} />
     </>
   ),
   neckwear: (
@@ -407,6 +407,10 @@ const sonLook: Look = {
       <Cheeks opacity={0.32} />
       <Eyes size={0.94} brow={14} browColor="#262024" />
       <path d="M-10,42Q2,52 14,40" {...thin} stroke="#c98a68" strokeWidth="6" />
+      <g fill="#fff" fillOpacity="0.16" stroke="#17141a" strokeWidth="11" strokeLinejoin="round">
+        <path d="M-104,-22C-104,-34 -22,-38 -18,-24C-14,16 -28,46 -58,46C-90,46 -104,20 -104,-22ZM104,-22C104,-34 22,-38 18,-24C14,16 28,46 58,46C90,46 104,20 104,-22Z" />
+        <path d="M-18,-16Q0,-28 18,-16M-104,-20L-134,-14M104,-20L134,-14" fill="none" />
+      </g>
       <Mouth y={88} scale={0.92} />
     </>
   ),

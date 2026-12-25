@@ -1,6 +1,6 @@
 """Cut the family out of the photos in Raw/ and save stickers for the video.
 
-Writes public/assets/{mom,dad,son}.png, photo1.jpg, photo2.jpg and assets.json.
+Writes public/assets/{mom,dad,son}.png, photo1.jpg to photo3.jpg and assets.json.
 These files are ignored by git. Without them the video still renders, using the
 drawn characters everywhere.
 
@@ -21,34 +21,61 @@ OUT = ROOT / "public" / "assets"
 SCALE = 2  # stickers fill the screen, so enlarge them once with a good filter
 BORDER = 13 * SCALE
 
-# crop = the person in the photo; hide = polygons (in crop pixels) covering someone else
+# crop = the person in the photo, hide = passers-by to remove, keep = parts of the
+# person that the background remover takes away (bags, jacket). Both in crop pixels.
 PEOPLE = {
-    "mom": dict(file="S__22011918_0.jpg", crop=(50, 1450, 800, 2330)),
-    "dad": dict(file="S__22011919_0.jpg", crop=(0, 1350, 800, 2300)),
-    "son": dict(file="S__22011926.jpg", crop=(150, 1000, 1774, 2364), hide=[
-        [(0, 0), (466, 0), (466, 532), (421, 585), (414, 745), (356, 745), (169, 887), (10, 1224), (0, 1364)],
-        [(1100, 480), (1624, 480), (1624, 1150), (1558, 1142), (1384, 1112), (1264, 1037), (1160, 812), (1115, 700)]]),
+    "mom": dict(
+        file="S__15769635.jpg", crop=(250, 830, 869, 1519), keep=[],
+        hide=[[(330, 0), (340, 55), (400, 61), (440, 74), (470, 88), (500, 108), (530, 136), (555, 165), (619, 165), (619, 0)],
+              [(0, 0), (312, 0), (320, 60), (297, 86), (264, 98), (244, 130), (233, 180), (227, 240), (222, 300), (228, 330), (0, 330)]],
+    ),
+    "dad": dict(
+        file="S__15769636.jpg", crop=(0, 480, 1108, 1477),
+        keep=[[(0, 574), (468, 556), (473, 610), (470, 997), (0, 997)],
+              [(853, 455), (880, 420), (925, 385), (945, 400), (950, 600), (1010, 640), (1000, 652), (930, 635), (853, 605)],
+              [(930, 378), (960, 365), (985, 325), (1005, 310), (1035, 330), (1040, 350), (1072, 385), (1100, 440), (1108, 460),
+               (1108, 540), (1078, 560), (945, 600), (942, 480)],
+              [(1000, 585), (1068, 570), (1078, 620), (1010, 632)]],
+        hide=[[(0, 0), (290, 0), (290, 238), (330, 262), (346, 288), (302, 303), (284, 335), (262, 360), (250, 370), (247, 345),
+               (235, 340), (222, 350), (216, 370), (217, 400), (180, 397), (155, 403), (143, 418), (105, 570), (0, 570)],
+              [(160, 425), (178, 422), (198, 455), (192, 475), (165, 500), (150, 545), (150, 470)]],
+    ),
+    "son": dict(
+        file="S__15769633.jpg", crop=(0, 380, 869, 1882),
+        keep=[[(0, 790), (700, 800), (735, 840), (757, 900), (764, 945), (790, 878), (822, 885), (802, 955), (848, 975), (850, 1010),
+               (836, 1012), (800, 1150), (830, 1165), (842, 1200), (869, 1210), (869, 1502), (0, 1502)]],
+        hide=[[(0, 0), (260, 0), (260, 250), (232, 330), (221, 380), (220, 440), (226, 485), (195, 483), (150, 495), (100, 505),
+               (50, 530), (0, 550)]],
+    ),
 }
-PHOTOS = {"photo1": ("S__22011928.jpg", (0, 900, 1536, 2436)),
-          "photo2": ("S__22011915_0.jpg", (130, 760, 1650, 2280))}
+PHOTOS = {"photo1": ("S__15769636.jpg", (51, 440, 1088, 1477)),
+          "photo2": ("S__15769634.jpg", (0, 790, 869, 1659)),
+          "photo3": ("S__15769635.jpg", (130, 780, 869, 1519))}
 
 
 def load(name: str) -> Image.Image:
     return ImageOps.exif_transpose(Image.open(RAW / name)).convert("RGB")
 
 
+def area(polygons: list, size: tuple[int, int]) -> np.ndarray:
+    """0..1 mask of the polygons with a soft edge."""
+    mask = Image.new("L", size, 0)
+    for polygon in polygons:
+        ImageDraw.Draw(mask).polygon(polygon, fill=255)
+    return np.asarray(mask.filter(ImageFilter.GaussianBlur(1.2)), dtype=float) / 255
+
+
 def sticker(person: dict, session) -> Image.Image:
-    cut = remove(load(person["file"]).crop(person["crop"]), session=session)
+    photo = load(person["file"]).crop(person["crop"])
+    cut = remove(photo, session=session)
     alpha = np.clip((np.asarray(cut.getchannel("A"), dtype=float) - 110) / 110, 0, 1)
-    if "hide" in person:
-        mask = Image.new("L", cut.size, 255)
-        for polygon in person["hide"]:
-            ImageDraw.Draw(mask).polygon(polygon, fill=0)
-        alpha *= np.asarray(mask) / 255
+    alpha *= 1 - area(person["hide"], cut.size)
+    alpha = np.maximum(alpha, area(person["keep"], cut.size))
     labels, count = ndimage.label(alpha > 0.5)
     if count > 1:
         biggest = 1 + int(np.argmax(ndimage.sum(alpha > 0.5, labels, range(1, count + 1))))
         alpha *= ndimage.binary_dilation(labels == biggest, iterations=3)
+    cut = photo.convert("RGBA")
     cut.putalpha(Image.fromarray((alpha * 255).astype("uint8")))
 
     colour = cut.convert("RGB").resize((cut.width * SCALE, cut.height * SCALE), Image.LANCZOS)
