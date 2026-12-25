@@ -1,0 +1,25 @@
+{
+  "name": "christmas-drama",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Thai moral drama Christmas parody, rendered entirely from code with Remotion",
+  "scripts": {
+    "audio": "python scripts/generate_audio.py",
+    "assets": "python scripts/prepare_assets.py",
+    "dev": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "render": "remotion render src/index.ts ChristmasDrama out/christmas_drama.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p --color-space=bt709"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/fonts": "4.0.551",
+    "@remotion/media": "4.0.551",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}

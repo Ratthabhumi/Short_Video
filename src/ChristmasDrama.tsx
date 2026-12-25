@@ -1,0 +1,473 @@
+import {Audio} from '@remotion/media';
+import {AbsoluteFill, Img, interpolate, Sequence, Series, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {CodingDesk, DinnerTable, FrontDoor, LivingRoom} from './components/Backgrounds';
+import {ActorProps, Dad, Mom, ReportStack, Santa, Son, StickyNote, Sweat} from './components/Characters';
+import {
+  Camera, Confetti, easeInOut, Flash, Letterbox, Lightning, Snow, SpeedLines, Spotlight, Sunburst, useShake, useSnap, Vignette,
+} from './components/DramaEffects';
+import {DramaText, Subtitle} from './components/Subtitle';
+import './fonts';
+import {Assets, buildTimeline, DramaProps, Line, Manifest, sec, Timeline} from './timeline';
+
+const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+
+type SceneProps = {m: Manifest; t: Timeline; assets: Assets};
+
+const Voice: React.FC<{line: Line; from: number}> = ({line, from}) => (
+  <Sequence from={from} layout="none"><Audio src={staticFile(line.file)} /></Sequence>
+);
+
+const Sfx: React.FC<{name: string; at: number; volume?: number}> = ({name, at, volume = 0.8}) => (
+  <Sequence from={at} layout="none"><Audio src={staticFile(`audio/${name}.wav`)} volume={volume} /></Sequence>
+);
+
+const Actor: React.FC<ActorProps & {who: React.FC<ActorProps>; x: number; y: number; scale?: number; flip?: boolean}> = ({
+  who: Who, x, y, scale = 1, flip = false, ...props
+}) => (
+  <AbsoluteFill>
+    <svg viewBox="0 0 1080 1920">
+      <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`}><Who {...props} /></g>
+    </svg>
+  </AbsoluteFill>
+);
+
+/* ---------------------------------------------- Real-photo smash cuts */
+
+type Person = 'mom' | 'dad' | 'son';
+
+/** Size of each sticker, and where the face is inside it, in image pixels. */
+const FACES: Record<Person, {w: number; x: number; y: number; r: number}> = {
+  mom: {w: 802, x: 445, y: 260, r: 112},
+  dad: {w: 852, x: 452, y: 235, r: 108},
+  son: {w: 1676, x: 736, y: 464, r: 212},
+};
+const DRAWN = {mom: Mom, dad: Dad, son: Son};
+
+/** The person's own photo as a die-cut sticker, with cartoon stress drawn on top.
+ *  Falls back to the drawn character when the photo is not on this computer. */
+const FaceShot: React.FC<{who: Person; assets: Assets; background: [string, string]; radius?: number; gloom?: boolean}> = ({
+  who, assets, background, radius = 285, gloom = true,
+}) => {
+  const src = assets[who];
+  const snap = useSnap(0, 300);
+  const frame = useCurrentFrame();
+  const shake = useShake([0], 34);
+  const zoom = interpolate(snap, [0, 1], [0.55, 1]) + frame * 0.0022;
+  const face = FACES[who];
+  const k = radius / face.r;
+  return (
+    <AbsoluteFill>
+      <Sunburst a={background[0]} b={background[1]} cy={800} speed={0.7} />
+      <Camera zoom={zoom} {...shake} origin="50% 42%">
+        {src ? (
+          <Img src={staticFile(src)} style={{position: 'absolute', width: face.w * k, maxWidth: 'none', left: 540 - face.x * k, top: 800 - face.y * k}} />
+        ) : (
+          <Actor who={DRAWN[who]} x={540} y={800} scale={radius / 140} mood="stern" />
+        )}
+        <AbsoluteFill>
+          <svg viewBox="0 0 1080 1920">
+            {gloom ? (
+              <g stroke="#2a2f86" strokeWidth="11" strokeLinecap="round" opacity="0.8">
+                {new Array(7).fill(0).map((_, i) => (
+                  <path key={i} d={`M${540 + radius * (0.2 + i * 0.13)},${800 - radius * 1.02}l0,${radius * (0.26 + ((i * 7) % 4) * 0.08)}`} />
+                ))}
+              </g>
+            ) : null}
+            <g transform={`translate(540 800) scale(${radius / 120})`}><Sweat amount={5} seed={who} /></g>
+          </svg>
+        </AbsoluteFill>
+      </Camera>
+      <SpeedLines inner={600} count={56} cy={800} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------ Scene 1 */
+
+const Scene1: React.FC<SceneProps> = ({m, t}) => {
+  const frame = useCurrentFrame();
+  const zoom = interpolate(frame, [0, t.s1.duration], [1, 1.24], clamp);
+  const lookAside = frame > t.s1.duration * 0.55 ? 1 : 0;
+  return (
+    <AbsoluteFill>
+      <Camera zoom={zoom} origin="50% 58%">
+        <LivingRoom />
+        <Actor who={Mom} x={320} y={1030} scale={0.92} mood="worried" look={{x: lookAside, y: 0.3}} left={{x: -120, y: 370}} right={{x: 110, y: 370}} />
+        <Actor who={Dad} x={735} y={1020} scale={0.92} mood="stern" look={{x: -lookAside, y: 0.2}} left={{x: -110, y: 370}} right={{x: 120, y: 370}} />
+        <DinnerTable />
+      </Camera>
+      <AbsoluteFill style={{background: '#0b0a2a', opacity: 0.2}} />
+      <Vignette strength={0.95} />
+      <Letterbox size={interpolate(frame, [0, 24], [960, 130], clamp)} />
+      <Subtitle line={m.s1} from={t.s1.voice} />
+      <Voice line={m.s1} from={t.s1.voice} />
+      <Sfx name="thunder" at={0} volume={0.55} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------ Scene 2 */
+
+const Scene2: React.FC<SceneProps> = ({m, t, assets}) => {
+  const frame = useCurrentFrame();
+  const snap = useSnap(0);
+  const dadSnap = useSnap(t.s2.dad);
+  const shake = useShake([0, t.s2.dad], 22);
+  const voice = {line: m.s2, from: t.s2.voice};
+  const real = frame >= t.s2.realMom && frame < t.s2.dad;
+  return (
+    <AbsoluteFill>
+      {frame < t.s2.realMom ? (
+        <AbsoluteFill>
+          <Camera zoom={interpolate(snap, [0, 1], [1, 1.42])} {...shake} origin="22% 52%">
+            <LivingRoom tree={false} />
+            <Actor who={Dad} x={800} y={1010} mood="stern" look={{x: -1, y: 0}} />
+            <Actor who={Mom} x={360} y={1000} scale={1.05} mood="worried" voice={voice} sweat={4} look={{x: 0.7, y: 0}} left={{x: -170, y: 200}} right={{x: 150, y: 190}} />
+            <DinnerTable y={1440} />
+          </Camera>
+          <SpeedLines color="rgba(255,255,255,0.75)" inner={650} count={52} />
+          <Lightning at={3} x={150} />
+          <Lightning at={9} x={930} flip />
+        </AbsoluteFill>
+      ) : real ? (
+        <Sequence from={t.s2.realMom} layout="none">
+          <FaceShot who="mom" assets={assets} background={['#5b1fa8', '#7d3fd0']} />
+        </Sequence>
+      ) : frame < t.s2.realDad ? (
+        <Camera zoom={interpolate(dadSnap, [0, 1], [1, 1.35])} {...shake} origin="50% 50%">
+          <LivingRoom tree={false} />
+          <Actor who={Dad} x={540} y={960} scale={1.25} mood="stern" look={{x: -0.9, y: 0}} />
+        </Camera>
+      ) : (
+        <Sequence from={t.s2.realDad} layout="none">
+          <FaceShot who="dad" assets={assets} background={['#173a6b', '#24538f']} />
+        </Sequence>
+      )}
+      <Vignette strength={0.7} />
+      {frame >= t.s2.dad ? (
+        <AbsoluteFill style={{top: 1410}}>
+          <DramaText text={`(พ่อ${'.'.repeat(1 + (Math.floor((frame - t.s2.dad) / 13) % 3)).padEnd(3)})`} size={120} color="#fff" />
+        </AbsoluteFill>
+      ) : null}
+      <Flash at={0} />
+      <Flash at={t.s2.realMom} length={5} />
+      <Subtitle line={m.s2} from={t.s2.voice} />
+      <Voice line={m.s2} from={t.s2.voice} />
+      <Sfx name="boom" at={0} volume={0.6} />
+      <Sfx name="thunder" at={3} volume={0.6} />
+      <Sfx name="boom" at={t.s2.realMom} volume={0.42} />
+      <Sfx name="whoosh" at={t.s2.dad - 5} volume={0.7} />
+      <Sfx name="crickets" at={t.s2.dad + 5} volume={0.4} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------ Scene 3 */
+
+const KnockWord: React.FC<{at: number; x: number; y: number; rotate: number}> = ({at, x, y, rotate}) => {
+  const snap = useSnap(at, 340);
+  if (useCurrentFrame() < at) return null;
+  return (
+    <div style={{position: 'absolute', left: x, top: y, transform: `translate(-50%, -50%) rotate(${rotate}deg) scale(${interpolate(snap, [0, 1], [0.2, 1])})`}}>
+      <DramaText text="ก๊อก!" size={190} color="#fff" />
+    </div>
+  );
+};
+
+const Scene3: React.FC<SceneProps> = ({m, t}) => {
+  const frame = useCurrentFrame();
+  const {knocks, reveal, voice} = t.s3;
+  const shake = useShake(knocks, 42, 11);
+  const push = useSnap(reveal);
+  const door = useSnap(reveal, 150);
+  const hop = knocks.reduce((sum, k) => sum + (frame >= k && frame < k + 9 ? Math.sin(((frame - k) / 9) * Math.PI) * 46 : 0), 0);
+  const wave = Math.sin(frame / 3.2) * 40;
+  return (
+    <AbsoluteFill>
+      {frame < reveal ? (
+        <Camera {...shake} zoom={1.12}>
+          <LivingRoom tree={false} />
+          <Actor who={Mom} x={320} y={1060 - hop} mood="shock" look={{x: 0.9, y: 0}} left={{x: -168, y: 84}} right={{x: 168, y: 84}} />
+          <Actor who={Dad} x={760} y={1050 - hop * 0.8} mood="shock" look={{x: 0.9, y: 0}} left={{x: -168, y: 84}} right={{x: 168, y: 84}} />
+          <DinnerTable y={1470 + hop * 0.25} />
+        </Camera>
+      ) : (
+        <Camera zoom={interpolate(push, [0, 1], [1.5, 1.05]) + (frame - reveal) * 0.0007} origin="50% 45%">
+          <FrontDoor open={door} />
+          <Actor
+            who={Santa} x={540} y={790} scale={1.04} mood="happy" sweat={6}
+            voice={{line: m.s3, from: voice}} left={{x: -250, y: 20 + wave * 0.5}} right={{x: 200, y: 330}} holdRight={<StickyNote />}
+          />
+        </Camera>
+      )}
+      <Vignette strength={frame < reveal ? 0.85 : 0.4} />
+      {frame < reveal ? (
+        <>
+          <KnockWord at={knocks[0]} x={270} y={420} rotate={-14} />
+          <KnockWord at={knocks[1]} x={800} y={600} rotate={11} />
+          <KnockWord at={knocks[2]} x={500} y={250} rotate={-5} />
+        </>
+      ) : null}
+      <Flash at={reveal} length={11} />
+      <Subtitle line={m.s3} from={voice} y={1580} />
+      <Voice line={m.s3} from={voice} />
+      {knocks.map((k) => <Sfx key={k} name="knock" at={k} volume={0.85} />)}
+      <Sfx name="sparkle" at={reveal} volume={0.7} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------ Scene 4 */
+
+const Scene4: React.FC<SceneProps> = ({m, t}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const {voice, panel, panelOut, duration} = t.s4;
+  const zoom = interpolate(frame, [0, duration], [1.25, 1.75], clamp);
+  const enter = spring({frame: frame - panel, fps, config: {damping: 13, stiffness: 170}});
+  const leave = easeInOut(frame, panelOut - 5, panelOut + 4, 0, 1);
+  const shown = enter * (1 - leave);
+  const glance = Math.sin(frame / 13) > 0 ? 1 : -0.8;
+  return (
+    <AbsoluteFill>
+      <Camera zoom={zoom} y={easeInOut(frame, panel, panel + 10, 0, 1) * (1 - leave) * 400} origin="50% 42%">
+        <FrontDoor />
+        <Actor
+          who={Santa} x={540} y={800} mood="sly" sweat={5} look={{x: glance, y: 0}}
+          voice={{line: m.s4, from: voice}} left={{x: -170, y: 190}} right={{x: 190, y: 350}} holdRight={<StickyNote />}
+        />
+      </Camera>
+      <Spotlight strength={interpolate(frame, [0, 40], [0.3, 0.85], clamp)} y={42 + shown * 20} />
+      {frame >= panel && shown > 0.01 ? (
+        <div
+          style={{
+            position: 'absolute', left: 70, top: 190, width: 940, height: 760, overflow: 'hidden', borderRadius: 34,
+            border: '14px solid #fff', boxShadow: '0 0 0 9px #2b1a1c, 0 30px 60px rgba(0,0,0,0.5)', boxSizing: 'border-box',
+            transform: `translateY(${(1 - shown) * -900}px) rotate(${-2.5 + (1 - shown) * 14}deg)`,
+          }}
+        >
+          <div style={{position: 'absolute', left: -8, top: -20, width: 930, height: 837}}>
+            <Sequence from={panel} layout="none"><CodingDesk /></Sequence>
+          </div>
+        </div>
+      ) : null}
+      <Subtitle line={m.s4} from={voice} />
+      <Voice line={m.s4} from={voice} />
+      <Sfx name="whoosh" at={panel - 3} volume={0.7} />
+      <Sfx name="pop" at={panel + 4} volume={0.7} />
+      <Sfx name="whoosh" at={panelOut - 6} volume={0.6} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------ Scene 5 */
+
+const NoGift: React.FC<{at: number}> = ({at}) => {
+  const snap = useSnap(at, 220);
+  const cross = useSnap(at + 12, 340);
+  if (useCurrentFrame() < at) return null;
+  return (
+    <AbsoluteFill>
+      <svg viewBox="0 0 1080 1920">
+        <g transform={`translate(815 395) scale(${snap}) rotate(6)`} stroke="#2b1a1c" strokeWidth="9" strokeLinejoin="round">
+          <circle r="190" fill="#fff" />
+          <rect x="-96" y="-40" width="192" height="138" fill="#3aa0ff" />
+          <rect x="-112" y="-78" width="224" height="52" fill="#58b4ff" />
+          <rect x="-22" y="-78" width="44" height="176" fill="#ffd600" />
+          <path d="M0,-78C-70,-150 -100,-90 0,-78C70,-150 100,-90 0,-78Z" fill="#ffd600" />
+          <g transform={`scale(${cross})`} strokeLinecap="round" fill="none">
+            <path d="M-120,-120L120,120M120,-120L-120,120" strokeWidth="58" />
+            <path d="M-120,-120L120,120M120,-120L-120,120" stroke="#ff2d3f" strokeWidth="38" />
+          </g>
+        </g>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const Punchline: React.FC<{line: Line; from: number}> = ({line, from}) => {
+  const frame = useCurrentFrame();
+  const pop = useSnap(0, 200);
+  const second = useSnap(9, 240);
+  const shake = useShake([0], 48, 20);
+  const beat = 1 + 0.025 * Math.sin(frame / 3);
+  return (
+    <AbsoluteFill>
+      <Sunburst a="#ff7a1a" b="#ffb21f" cy={1120} speed={1.4} />
+      <Camera {...shake}>
+        <Actor who={Santa} x={330} y={1130 - Math.abs(Math.sin(frame / 5)) * 40} scale={1.05} mood="happy" sweat={3} voice={{line, from}} left={{x: -240, y: 0}} right={{x: 230, y: 0}} />
+        <Actor who={Son} x={800} y={1190 - Math.abs(Math.sin(frame / 5 + 1)) * 30} scale={0.95} mood="happy" left={{x: -110, y: 390}} right={{x: 110, y: 390}} holdRight={<g transform="translate(-110 10)"><ReportStack /></g>} />
+        <Confetti at={2} />
+        <AbsoluteFill style={{top: 250, alignItems: 'center'}}>
+          <div style={{transform: `scale(${interpolate(pop, [0, 1], [3, 1]) * beat}) rotate(-4deg)`}}><DramaText text="ส่งรายงานสหกิจ" size={136} /></div>
+          <div style={{transform: `scale(${interpolate(second, [0, 1], [0, 1]) * beat}) rotate(-4deg)`, marginTop: -10}}><DramaText text="ครบแล้ว!!!" size={208} color="#fff" /></div>
+        </AbsoluteFill>
+      </Camera>
+    </AbsoluteFill>
+  );
+};
+
+const Scene5: React.FC<SceneProps> = ({m, t, assets}) => {
+  const frame = useCurrentFrame();
+  const {a, b, hits, punch, c, parents} = t.s5;
+  const lean = useSnap(b - 3, 120);
+  const order: Person[] = ['mom', 'dad', 'son'];
+  const colors: [string, string][] = [['#b3123a', '#d92a55'], ['#173a6b', '#24538f'], ['#0f6b57', '#199178']];
+  const hit = hits.filter((h) => frame >= h).length - 1;
+  const jump = Math.abs(Math.sin((frame - parents) / 4.5)) * 60;
+  const speaking = frame < b - 3 ? {line: m.s5a, from: a} : {line: m.s5b, from: b};
+  return (
+    <AbsoluteFill>
+      {frame < hits[0] ? (
+        <>
+          <Camera zoom={1.12 + lean * 0.75} origin="50% 40%">
+            <FrontDoor />
+            <Actor who={Santa} x={500} y={840} scale={1.05} mood={frame < b - 3 ? 'happy' : 'sly'} sweat={5} voice={speaking} left={{x: -230, y: 220 - lean * 60}} right={{x: 220, y: 200}} look={{x: 0, y: 0.2}} />
+          </Camera>
+          <Spotlight strength={0.25 + lean * 0.7} y={43} />
+          {frame < b - 3 ? <NoGift at={a + sec(m.s5a.captions[1].start) + 4} /> : null}
+        </>
+      ) : frame < punch ? (
+        <Sequence key={hit} from={hits[hit]} layout="none">
+          <FaceShot who={order[hit]} assets={assets} background={colors[hit]} radius={265 + hit * 35} />
+        </Sequence>
+      ) : frame < parents ? (
+        <Sequence from={punch} layout="none"><Punchline line={m.s5c} from={c - punch} /></Sequence>
+      ) : (
+        <AbsoluteFill>
+          <Sunburst a="#ff5c8a" b="#ff86a8" speed={1.2} />
+          <Actor who={Mom} x={310} y={840 - jump} scale={1.15} mood="happy" left={{x: -210, y: 40}} right={{x: 200, y: 40}} />
+          <Actor who={Dad} x={780} y={840 - Math.abs(60 - jump)} scale={1.15} mood="happy" left={{x: -200, y: 40}} right={{x: 210, y: 40}} />
+          <Confetti at={parents} />
+        </AbsoluteFill>
+      )}
+      {hits.map((h) => <Flash key={h} at={h} length={4} peak={0.55} />)}
+      <Flash at={punch} length={12} />
+      <Flash at={parents} length={5} />
+      <Subtitle line={m.s5a} from={a} />
+      <Subtitle line={m.s5b} from={b} />
+      <Subtitle line={m.s5c} from={c} skip={[0]} />
+      <Voice line={m.s5a} from={a} />
+      <Voice line={m.s5b} from={b} />
+      <Voice line={m.s5c} from={c} />
+      <Sfx name="pop" at={a + sec(m.s5a.captions[1].start) + 4} />
+      <Sfx name="whoosh" at={b - 6} volume={0.6} />
+      {hits.map((h, i) => <Sfx key={h} name="boom" at={h} volume={0.5 + i * 0.08} />)}
+      <Sfx name="boom" at={punch} volume={0.6} />
+      <Sfx name="sparkle" at={punch + 4} volume={0.6} />
+      <Sfx name="sparkle" at={parents} volume={0.6} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------ Scene 6 */
+
+const Polaroid: React.FC<{src?: string; at: number; x: number; y: number; rotate: number; children: React.ReactNode}> = ({src, at, x, y, rotate, children}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const drop = spring({frame: frame - at, fps, config: {damping: 12, stiffness: 110}});
+  const swing = Math.sin((frame - at) / 14) * 5 * Math.exp(-Math.max(0, frame - at) / 50);
+  return (
+    <div
+      style={{
+        position: 'absolute', left: x, top: y - (1 - drop) * 1200, width: 480, height: 550, padding: 22, boxSizing: 'border-box',
+        background: '#fffdf6', borderRadius: 8, border: '6px solid #2b1a1c', boxShadow: '0 22px 40px rgba(60,20,0,0.35)',
+        transform: `rotate(${rotate + swing}deg)`, transformOrigin: '50% 0%',
+      }}
+    >
+      <div style={{width: 424, height: 424, overflow: 'hidden', background: '#bfe3f5'}}>
+        {src ? <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover'}} /> : (
+          <svg viewBox="0 0 900 900" width="100%" height="100%">{children}</svg>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const Scene6: React.FC<SceneProps> = ({m, t, assets}) => {
+  const frame = useCurrentFrame();
+  const {photo1, photo2, card, voice} = t.s6;
+  const cardIn = useSnap(card, 150);
+  const speak = {line: m.s6, from: voice};
+  const family = (
+    <>
+      <g transform="translate(230 430) scale(0.8)"><Dad mood="happy" /></g>
+      <g transform="translate(670 430) scale(0.8)"><Mom mood="happy" /></g>
+      <g transform="translate(450 400) scale(0.86)"><Son mood="happy" /></g>
+    </>
+  );
+  return (
+    <AbsoluteFill>
+      <LivingRoom light={easeInOut(frame, 0, 24, 0.55, 1)} tree={false} />
+      <AbsoluteFill style={{background: 'radial-gradient(circle at 50% 40%, rgba(255,244,200,0.6), transparent 65%)'}} />
+      <Snow />
+      <Polaroid src={assets.photo1} at={photo1} x={48} y={60} rotate={-6}>{family}</Polaroid>
+      <Polaroid src={assets.photo2} at={photo2} x={552} y={84} rotate={5}>{family}</Polaroid>
+      <Actor who={Mom} x={225} y={1420} scale={0.92} mood="happy" left={{x: -170, y: 60 + Math.sin(frame / 5) * 24}} right={{x: 130, y: 330}} />
+      <Actor who={Dad} x={855} y={1430} scale={0.92} mood="happy" left={{x: -130, y: 330}} right={{x: 170, y: 60 + Math.cos(frame / 5) * 24}} />
+      <Actor who={Santa} x={540} y={1470} scale={0.9} mood="happy" left={{x: -190, y: 260}} right={{x: 190, y: 260}} />
+      <Confetti at={card} count={90} />
+      <AbsoluteFill>
+        <div
+          style={{
+            position: 'absolute', left: 60, right: 60, top: 664, padding: '18px 20px 24px', background: '#fffaf0', borderRadius: 44,
+            border: '10px solid #d3203a', boxShadow: '0 0 0 8px #fffaf0, 0 26px 50px rgba(80,20,0,0.35)', textAlign: 'center',
+            transform: `scale(${cardIn}) rotate(${(1 - cardIn) * -10}deg)`,
+          }}
+        >
+          <DramaText text={'สุขสันต์วันคริสต์มาส\nนะพ่อกับแม่'} size={88} color="#d3203a" stroke={0} style={{textShadow: 'none', lineHeight: 1.22}} />
+          <DramaText text="รักนะจุ๊บๆ" size={104} color="#e0246f" stroke={0} style={{textShadow: 'none', lineHeight: 1.3}} />
+          <DramaText text="(เดี๋ยวไปกินข้าวด้วย)" size={52} color="#5b3a2c" stroke={0} style={{textShadow: 'none'}} />
+        </div>
+      </AbsoluteFill>
+      <Flash at={0} length={16} color="#fff6d8" />
+      <AbsoluteFill style={{background: '#000', opacity: interpolate(frame, [t.s6.duration - 14, t.s6.duration - 1], [0, 1], clamp)}} />
+      <Voice {...speak} />
+      <Sfx name="whoosh" at={photo1} volume={0.5} />
+      <Sfx name="whoosh" at={photo2} volume={0.5} />
+      <Sfx name="sparkle" at={card} volume={0.6} />
+    </AbsoluteFill>
+  );
+};
+
+/* ------------------------------------------------------------- Music */
+
+const FadedTrack: React.FC<{name: string; length: number; volume: number}> = ({name, length, volume}) => {
+  const frame = useCurrentFrame();
+  return (
+    <Audio
+      src={staticFile(`audio/${name}.wav`)}
+      volume={interpolate(frame, [0, 10, length - 12, length], [0, volume, volume, 0], clamp)}
+    />
+  );
+};
+
+const Music: React.FC<{name: string; from: number; to: number; volume: number}> = ({name, from, to, volume}) => (
+  <Sequence from={from} durationInFrames={to - from} layout="none">
+    <FadedTrack name={name} length={to - from} volume={volume} />
+  </Sequence>
+);
+
+export const ChristmasDrama: React.FC<DramaProps> = ({manifest, assets}) => {
+  if (!manifest) return <AbsoluteFill style={{background: '#000'}} />;
+  const t = buildTimeline(manifest);
+  const scenes = [
+    [Scene1, t.s1.duration], [Scene2, t.s2.duration], [Scene3, t.s3.duration],
+    [Scene4, t.s4.duration], [Scene5, t.s5.duration], [Scene6, t.s6.duration],
+  ] as const;
+  const start = scenes.map((_, i) => scenes.slice(0, i).reduce((sum, [, d]) => sum + d, 0));
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      <Series>
+        {scenes.map(([Scene, duration], i) => (
+          <Series.Sequence key={i} durationInFrames={duration}>
+            <Scene m={manifest} t={t} assets={assets} />
+          </Series.Sequence>
+        ))}
+      </Series>
+      <Music name="bgm_tension" from={0} to={start[1] + t.s2.dad} volume={0.3} />
+      <Music name="bgm_sneaky" from={start[2] + t.s3.reveal} to={start[4] + t.s5.b} volume={0.24} />
+      <Music name="bgm_carol" from={start[5]} to={t.total} volume={0.45} />
+    </AbsoluteFill>
+  );
+};
